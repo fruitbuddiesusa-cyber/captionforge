@@ -53,6 +53,19 @@
         .ai-status.error{background:rgba(239,68,68,.15);color:var(--danger)}
         .ai-status.success{background:rgba(16,185,129,.15);color:var(--success)}
 
+        /* Key Pool */
+        .key-pool{display:flex;flex-direction:column;gap:4px;margin-bottom:6px;max-height:120px;overflow-y:auto}
+        .key-item{display:flex;align-items:center;gap:6px;padding:5px 8px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;font-size:.72rem}
+        .key-item .key-mask{flex:1;color:var(--text-dim);font-family:monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .key-item .key-status{font-size:.65rem;padding:2px 6px;border-radius:4px;font-weight:600}
+        .key-item .key-status.ok{background:rgba(16,185,129,.2);color:var(--success)}
+        .key-item .key-status.limited{background:rgba(245,158,11,.2);color:var(--warn)}
+        .key-item .key-status.dead{background:rgba(239,68,68,.2);color:var(--danger)}
+        .key-item .key-del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:.8rem;padding:2px 5px}
+        .key-add-row{display:flex;gap:6px}
+        .key-add-btn{padding:8px 14px;background:var(--accent);border:1px solid var(--accent);border-radius:8px;color:#fff;font-size:.9rem;font-weight:700;cursor:pointer;transition:all .2s}
+        .key-add-btn:hover{background:#6d28d9}
+
         /* Upload */
         .upload-zone{border:2px dashed var(--border);border-radius:12px;padding:24px 14px;text-align:center;cursor:pointer;transition:all .3s;position:relative}
         .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-glow)}
@@ -296,9 +309,13 @@
             <div class="section-title">🤖 AI Script Generator</div>
             <div class="section-sub">Product Hunt ya website URL se script banao</div>
             <div class="ai-field">
-                <label>🔑 Gemini API Key</label>
-                <input type="password" id="geminiKey" value="AIzaSyCD_9iOYuV0dMhnDX3EDmh00vWjd2uTdGo" placeholder="AIza..." class="ai-input">
-                <div class="ai-hint">localStorage mein save hota hai</div>
+                <label>🔑 Gemini API Keys</label>
+                <div class="key-pool" id="keyPool"></div>
+                <div class="key-add-row">
+                    <input type="password" id="newKeyInput" placeholder="Add new key..." class="ai-input" style="flex:1">
+                    <button class="key-add-btn" onclick="addKey()">+</button>
+                </div>
+                <div class="ai-hint">Multiple keys = auto rotation on rate limit. Stored in localStorage.</div>
             </div>
             <div class="ai-field">
                 <label>🔗 Product URL</label>
@@ -764,17 +781,70 @@ const GEMINI_API='https://generativelanguage.googleapis.com/v1beta/models/gemini
 const CORS_PROXY='https://api.allorigins.win/raw?url=';
 
 let aiGeneratedScript='';
+let keyPool=[];
+let currentKeyIdx=0;
 
-// Load saved key
+// Default keys (free tier, rotate on limit)
+const DEFAULT_KEYS=['AIzaSyCD_9iOYuV0dMhnDX3EDmh00vWjd2uTdGo'];
+
+// Load keys from localStorage or use defaults
 (function(){
-    const saved=localStorage.getItem('cf_gemini_key');
-    if(saved)document.getElementById('geminiKey').value=saved;
+    const saved=localStorage.getItem('cf_api_keys');
+    keyPool=saved?JSON.parse(saved):[...DEFAULT_KEYS];
+    renderKeyPool();
 })();
 
-// Save key on change
-document.getElementById('geminiKey').addEventListener('change',e=>{
-    localStorage.setItem('cf_gemini_key',e.target.value.trim());
-});
+function saveKeys(){localStorage.setItem('cf_api_keys',JSON.stringify(keyPool))}
+
+function maskKey(k){return k.substring(0,6)+'...'+k.substring(k.length-4)}
+
+function renderKeyPool(){
+    const el=document.getElementById('keyPool');
+    el.innerHTML=keyPool.map((k,i)=>{
+        const cls=i===currentKeyIdx?'ok':'';
+        return `<div class="key-item"><span class="key-mask">${maskKey(k)}</span><span class="key-status ${cls}" id="ks${i}">${i===currentKeyIdx?'● Active':'○'}</span><button class="key-del" onclick="removeKey(${i})">✕</button></div>`;
+    }).join('');
+}
+
+function addKey(){
+    const inp=document.getElementById('newKeyInput');
+    const k=inp.value.trim();
+    if(!k)return;
+    if(keyPool.includes(k)){toast('Key already exists!','error');return;}
+    keyPool.push(k);saveKeys();renderKeyPool();inp.value='';
+    toast('Key added! 🎉','success');
+}
+
+function removeKey(i){
+    if(keyPool.length<=1){toast('Kam se kam ek key chahiye!','error');return;}
+    keyPool.splice(i,1);
+    if(currentKeyIdx>=keyPool.length)currentKeyIdx=0;
+    saveKeys();renderKeyPool();
+}
+
+function getNextKey(){
+    // Try current key first, then rotate
+    for(let i=0;i<keyPool.length;i++){
+        const idx=(currentKeyIdx+i)%keyPool.length;
+        const statusEl=document.getElementById('ks'+idx);
+        if(!statusEl||!statusEl.classList.contains('limited')){
+            currentKeyIdx=idx;
+            renderKeyPool();
+            return keyPool[idx];
+        }
+    }
+    // All limited, reset and try first
+    currentKeyIdx=0;
+    document.querySelectorAll('.key-status').forEach(el=>{el.classList.remove('limited');el.classList.add('ok')});
+    renderKeyPool();
+    return keyPool[0];
+}
+
+function markKeyLimited(){
+    const el=document.getElementById('ks'+currentKeyIdx);
+    if(el){el.classList.remove('ok');el.classList.add('limited');el.textContent='⚠ Limited';}
+    currentKeyIdx=(currentKeyIdx+1)%keyPool.length;
+}
 
 function showAIStatus(msg,type='info'){
     let el=document.getElementById('aiStatus');
@@ -804,8 +874,7 @@ async function fetchPageContent(url){
 }
 
 async function generateAIScript(){
-    const key=document.getElementById('geminiKey').value.trim();
-    if(!key){showAIStatus('❌ Gemini API key daalo!','error');return;}
+    if(!keyPool.length){showAIStatus('❌ Kam se kam ek API key daalo!','error');return;}
 
     const productUrl=document.getElementById('productUrl').value.trim();
     const websiteUrl=document.getElementById('websiteUrl').value.trim();
@@ -852,27 +921,47 @@ ${context}
 
 Write the script now. Keep it under 80 words total.`;
 
-        showAIStatus('🤖 Gemini se script generate ho raha hai...');
+        // Try each key with rotation
+        let script=null;
+        let lastError=null;
+        const attempts=Math.min(keyPool.length,3);
 
-        // Call Gemini API
-        const resp=await fetch(GEMINI_API+'?key='+key,{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({
-                contents:[{parts:[{text:prompt}]}],
-                generationConfig:{temperature:0.8,maxOutputTokens:512}
-            })
-        });
+        for(let attempt=0;attempt<attempts;attempt++){
+            const key=getNextKey();
+            showAIStatus(`🤖 Gemini se script generate ho raha hai... (Key ${currentKeyIdx+1}/${keyPool.length})`);
 
-        if(!resp.ok){
-            const err=await resp.json().catch(()=>({}));
-            throw new Error(err?.error?.message||'API error: '+resp.status);
+            try{
+                const resp=await fetch(GEMINI_API+'?key='+key,{
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({
+                        contents:[{parts:[{text:prompt}]}],
+                        generationConfig:{temperature:0.8,maxOutputTokens:512}
+                    })
+                });
+
+                if(resp.status===429||resp.status===503){
+                    markKeyLimited();
+                    showAIStatus(`⚠️ Key ${currentKeyIdx} rate limited, trying next...`,'info');
+                    continue;
+                }
+
+                if(!resp.ok){
+                    const err=await resp.json().catch(()=>({}));
+                    throw new Error(err?.error?.message||'API error: '+resp.status);
+                }
+
+                const data=await resp.json();
+                script=data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if(script)break;
+
+            }catch(e){
+                lastError=e;
+                if(attempt<attempts-1){markKeyLimited();continue;}
+            }
         }
 
-        const data=await resp.json();
-        const script=data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-
-        if(!script)throw new Error('No script generated');
+        if(!script)throw new Error(lastError?.message||'All keys exhausted');
 
         aiGeneratedScript=script;
 
