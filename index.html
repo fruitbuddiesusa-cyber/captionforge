@@ -309,13 +309,21 @@
             <div class="section-title">🤖 AI Script Generator</div>
             <div class="section-sub">Product Hunt ya website URL se script banao</div>
             <div class="ai-field">
+                <label>🤖 AI Model</label>
+                <select id="aiProvider" class="ai-select" onchange="onProviderChange()">
+                    <option value="gemini">🟢 Gemini 2.0 Flash (Free)</option>
+                    <option value="kimi">🔵 Kimi 2.6 (NVIDIA)</option>
+                    <option value="deepseek">🟣 DeepSeek (NVIDIA)</option>
+                </select>
+            </div>
+            <div class="ai-field">
                 <label>🔑 API Keys <a href="keys.html" style="font-size:.65rem;color:var(--accent-light);text-decoration:none;margin-left:6px">⚙️ Manage Keys</a></label>
                 <div class="key-pool" id="keyPool"></div>
                 <div class="key-add-row">
                     <input type="password" id="newKeyInput" placeholder="Quick add key..." class="ai-input" style="flex:1">
                     <button class="key-add-btn" onclick="addKey()">+</button>
                 </div>
-                <div class="ai-hint">Auto-rotates on rate limit. <a href="keys.html" style="color:var(--accent-light)">Full manager →</a></div>
+                <div class="ai-hint" id="keyHint">Auto-rotates on rate limit. <a href="keys.html" style="color:var(--accent-light)">Full manager →</a></div>
             </div>
             <div class="ai-field">
                 <label>🔗 Product URL</label>
@@ -777,32 +785,82 @@ function copyAll(){
 }
 
 // ─── AI SCRIPT GENERATOR ───
-const GEMINI_API='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+const PROVIDERS={
+    gemini:{
+        name:'Gemini 2.0 Flash',
+        url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent',
+        auth:'key', // ?key= param
+        defaultKeys:['AIzaSyCD_9iOYuV0dMhnDX3EDmh00vWjd2uTdGo']
+    },
+    kimi:{
+        name:'Kimi 2.6',
+        url:'https://integrate.api.nvidia.com/v1/chat/completions',
+        auth:'bearer', // Authorization: Bearer
+        model:'moonshotai/kimi-k2.6',
+        defaultKeys:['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']
+    },
+    deepseek:{
+        name:'DeepSeek',
+        url:'https://integrate.api.nvidia.com/v1/chat/completions',
+        auth:'bearer',
+        model:'deepseek-ai/deepseek-r1',
+        defaultKeys:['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']
+    }
+};
+
 const CORS_PROXY='https://api.allorigins.win/raw?url=';
 
 let aiGeneratedScript='';
-let keyPool=[];
-let currentKeyIdx=0;
-
-// Default keys (free tier, rotate on limit)
-const DEFAULT_KEYS=['AIzaSyCD_9iOYuV0dMhnDX3EDmh00vWjd2uTdGo'];
+let keyPools={};  // {gemini:[], kimi:[], deepseek:[]}
+let currentKeyIdx={gemini:0,kimi:0,deepseek:0};
+let currentProvider='gemini';
 
 // Load keys from localStorage or use defaults
 (function(){
-    const saved=localStorage.getItem('cf_api_keys');
-    keyPool=saved?JSON.parse(saved):[...DEFAULT_KEYS];
+    const saved=localStorage.getItem('cf_api_keys_v2');
+    if(saved){
+        keyPools=JSON.parse(saved);
+    }else{
+        // Migrate old keys if exist
+        const old=localStorage.getItem('cf_api_keys');
+        keyPools={
+            gemini:old?JSON.parse(old):[...PROVIDERS.gemini.defaultKeys],
+            kimi:[...PROVIDERS.kimi.defaultKeys],
+            deepseek:[...PROVIDERS.deepseek.defaultKeys]
+        };
+        saveKeys();
+    }
+    // Ensure all providers have entries
+    Object.keys(PROVIDERS).forEach(p=>{if(!keyPools[p])keyPools[p]=[];});
     renderKeyPool();
+    onProviderChange();
 })();
 
-function saveKeys(){localStorage.setItem('cf_api_keys',JSON.stringify(keyPool))}
+function saveKeys(){localStorage.setItem('cf_api_keys_v2',JSON.stringify(keyPools))}
 
-function maskKey(k){return k.substring(0,6)+'...'+k.substring(k.length-4)}
+function maskKey(k){if(k.length<12)return k;return k.substring(0,8)+'...'+k.substring(k.length-4)}
+
+function getProvider(){return PROVIDERS[currentProvider]}
+
+function onProviderChange(){
+    currentProvider=document.getElementById('aiProvider').value;
+    renderKeyPool();
+    const hint=document.getElementById('keyHint');
+    const p=getProvider();
+    if(p.auth==='key'){
+        hint.innerHTML='Google API key. Auto-rotates on rate limit. <a href="keys.html" style="color:var(--accent-light)">Full manager →</a>';
+    }else{
+        hint.innerHTML=`NVIDIA NIM API key (Bearer token). <a href="keys.html" style="color:var(--accent-light)">Full manager →</a>`;
+    }
+}
 
 function renderKeyPool(){
     const el=document.getElementById('keyPool');
-    el.innerHTML=keyPool.map((k,i)=>{
-        const cls=i===currentKeyIdx?'ok':'';
-        return `<div class="key-item"><span class="key-mask">${maskKey(k)}</span><span class="key-status ${cls}" id="ks${i}">${i===currentKeyIdx?'● Active':'○'}</span><button class="key-del" onclick="removeKey(${i})">✕</button></div>`;
+    const pool=keyPools[currentProvider]||[];
+    const idx=currentKeyIdx[currentProvider]||0;
+    el.innerHTML=pool.map((k,i)=>{
+        const cls=i===idx?'ok':'';
+        return `<div class="key-item"><span class="key-mask">${maskKey(k)}</span><span class="key-status ${cls}" id="ks${i}">${i===idx?'● Active':'○'}</span><button class="key-del" onclick="removeKey(${i})">✕</button></div>`;
     }).join('');
 }
 
@@ -810,40 +868,189 @@ function addKey(){
     const inp=document.getElementById('newKeyInput');
     const k=inp.value.trim();
     if(!k)return;
-    if(keyPool.includes(k)){toast('Key already exists!','error');return;}
-    keyPool.push(k);saveKeys();renderKeyPool();inp.value='';
-    toast('Key added! 🎉','success');
+    const pool=keyPools[currentProvider];
+    if(pool.includes(k)){toast('Key already exists!','error');return;}
+    pool.push(k);saveKeys();renderKeyPool();inp.value='';
+    toast(`${getProvider().name} key added! 🎉`,'success');
 }
 
 function removeKey(i){
-    if(keyPool.length<=1){toast('Kam se kam ek key chahiye!','error');return;}
-    keyPool.splice(i,1);
-    if(currentKeyIdx>=keyPool.length)currentKeyIdx=0;
+    const pool=keyPools[currentProvider];
+    if(pool.length<=1){toast('Kam se kam ek key chahiye!','error');return;}
+    pool.splice(i,1);
+    if(currentKeyIdx[currentProvider]>=pool.length)currentKeyIdx[currentProvider]=0;
     saveKeys();renderKeyPool();
 }
 
 function getNextKey(){
+    const pool=keyPools[currentProvider]||[];
+    if(!pool.length)return null;
+    let idx=currentKeyIdx[currentProvider]||0;
     // Try current key first, then rotate
-    for(let i=0;i<keyPool.length;i++){
-        const idx=(currentKeyIdx+i)%keyPool.length;
-        const statusEl=document.getElementById('ks'+idx);
+    for(let i=0;i<pool.length;i++){
+        const tryIdx=(idx+i)%pool.length;
+        const statusEl=document.getElementById('ks'+tryIdx);
         if(!statusEl||!statusEl.classList.contains('limited')){
-            currentKeyIdx=idx;
+            currentKeyIdx[currentProvider]=tryIdx;
             renderKeyPool();
-            return keyPool[idx];
+            return pool[tryIdx];
         }
     }
-    // All limited, reset and try first
-    currentKeyIdx=0;
+    // All limited, reset
+    currentKeyIdx[currentProvider]=0;
     document.querySelectorAll('.key-status').forEach(el=>{el.classList.remove('limited');el.classList.add('ok')});
     renderKeyPool();
-    return keyPool[0];
+    return pool[0];
 }
 
 function markKeyLimited(){
-    const el=document.getElementById('ks'+currentKeyIdx);
+    const idx=currentKeyIdx[currentProvider]||0;
+    const el=document.getElementById('ks'+idx);
     if(el){el.classList.remove('ok');el.classList.add('limited');el.textContent='⚠ Limited';}
-    currentKeyIdx=(currentKeyIdx+1)%keyPool.length;
+    const pool=keyPools[currentProvider]||[];
+    currentKeyIdx[currentProvider]=(idx+1)%pool.length;
+}
+
+function showAIStatus(msg,type='info'){
+    let el=document.getElementById('aiStatus');
+    if(!el){
+        el=document.createElement('div');el.id='aiStatus';el.className='ai-status';
+        document.getElementById('aiGenBtn').after(el);
+    }
+    el.textContent=msg;el.className='ai-status show '+type;
+}
+
+async function fetchPageContent(url){
+    showAIStatus('🌐 Fetching page content...');
+    try{
+        const resp=await fetch(CORS_PROXY+encodeURIComponent(url));
+        if(!resp.ok)throw new Error('Failed to fetch: '+resp.status);
+        const html=await resp.text();
+        const doc=new DOMParser().parseFromString(html,'text/html');
+        doc.querySelectorAll('script,style,nav,footer,header,iframe,noscript').forEach(el=>el.remove());
+        const text=doc.body.innerText.replace(/\s+/g,' ').trim().substring(0,4000);
+        return text;
+    }catch(e){
+        showAIStatus('⚠️ Could not fetch page: '+e.message,'error');
+        return null;
+    }
+}
+
+async function callGemini(key,prompt){
+    const resp=await fetch(getProvider().url+'?key='+key,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+            contents:[{parts:[{text:prompt}]}],
+            generationConfig:{temperature:0.8,maxOutputTokens:512}
+        })
+    });
+    if(resp.status===429||resp.status===503)return {limited:true};
+    if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err?.error?.message||'API error: '+resp.status);}
+    const data=await resp.json();
+    return {text:data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()};
+}
+
+async function callNVIDIA(key,prompt){
+    const p=getProvider();
+    const resp=await fetch(p.url,{
+        method:'POST',
+        headers:{
+            'Content-Type':'application/json',
+            'Authorization':'Bearer '+key
+        },
+        body:JSON.stringify({
+            model:p.model,
+            messages:[{role:'user',content:prompt}],
+            temperature:0.8,
+            max_tokens:512
+        })
+    });
+    if(resp.status===429||resp.status===503)return {limited:true};
+    if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err?.detail||err?.error?.message||'API error: '+resp.status);}
+    const data=await resp.json();
+    return {text:data?.choices?.[0]?.message?.content?.trim()};
+}
+
+async function generateAIScript(){
+    const pool=keyPools[currentProvider]||[];
+    if(!pool.length){showAIStatus('❌ '+getProvider().name+' key chahiye! Keys page se add karo.','error');return;}
+
+    const productUrl=document.getElementById('productUrl').value.trim();
+    const websiteUrl=document.getElementById('websiteUrl').value.trim();
+    const tone=document.getElementById('aiTone').value;
+
+    if(!productUrl&&!websiteUrl){showAIStatus('❌ Kam se kam ek URL daalo!','error');return;}
+
+    const btn=document.getElementById('aiGenBtn');btn.classList.add('loading');btn.disabled=true;
+
+    try{
+        let context='';
+        if(productUrl){
+            const content=await fetchPageContent(productUrl);
+            if(content)context+='Product Hunt Page Content:\n'+content+'\n\n';
+        }
+        if(websiteUrl){
+            const content=await fetchPageContent(websiteUrl);
+            if(content)context+='Product Website Content:\n'+content+'\n\n';
+        }
+
+        if(!context){showAIStatus('❌ Koi content fetch nahi hua. URL check karo.','error');btn.classList.remove('loading');btn.disabled=false;return;}
+
+        const toneMap={
+            hype:'exciting, high-energy, FOMO-inducing, use emojis and power words',
+            professional:'clean, authoritative, value-focused, business-like',
+            casual:'friendly, conversational, relatable, fun',
+            educational:'informative, step-by-step, clear explanations',
+            storytelling:'narrative-driven, hook-based, emotional connection'
+        };
+
+        const prompt=`You are an expert Instagram Reels scriptwriter for SaaS product launches.
+
+Based on the following product information, write a 30-60 second Instagram Reels script.
+
+TONE: ${toneMap[tone]}
+STYLE: Short punchy sentences, each 3-6 words max (for captions). Hook viewers in first 2 seconds. Clear CTA at end.
+FORMAT: Just the script text, no stage directions, no "Scene 1:" etc. Pure spoken words.
+LANGUAGE: English (can mix in some Hindi if the product targets Indian audience)
+
+PRODUCT INFORMATION:
+${context}
+
+Write the script now. Keep it under 80 words total.`;
+
+        const isNVIDIA=getProvider().auth==='bearer';
+        const callFn=isNVIDIA?callNVIDIA:callGemini;
+        let script=null,lastError=null;
+        const attempts=Math.min(pool.length,3);
+
+        for(let attempt=0;attempt<attempts;attempt++){
+            const key=getNextKey();
+            if(!key)break;
+            showAIStatus(`🤖 ${getProvider().name} se script generate ho raha hai... (Key ${(currentKeyIdx[currentProvider]||0)+1}/${pool.length})`);
+
+            try{
+                const result=await callFn(key,prompt);
+                if(result.limited){markKeyLimited();showAIStatus(`⚠️ Key rate limited, trying next...`,'info');continue;}
+                if(result.text){script=result.text;break;}
+            }catch(e){
+                lastError=e;
+                if(attempt<attempts-1){markKeyLimited();continue;}
+            }
+        }
+
+        if(!script)throw new Error(lastError?.message||'All keys exhausted');
+
+        aiGeneratedScript=script;
+        document.getElementById('aiPreviewText').textContent=script;
+        document.getElementById('aiPreview').style.display='';
+        showAIStatus('✅ Script ready! "Use This" click karo.','success');
+
+    }catch(e){
+        showAIStatus('❌ '+e.message,'error');
+    }finally{
+        btn.classList.remove('loading');btn.disabled=false;
+    }
 }
 
 function showAIStatus(msg,type='info'){
