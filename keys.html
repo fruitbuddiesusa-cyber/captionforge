@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CaptionForge — API Key Manager</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a28;--border:#2a2a3a;
+            --accent:#7c3aed;--accent-light:#a78bfa;--accent-glow:rgba(124,58,237,.25);
+            --text:#e2e2f0;--text-dim:#8888a0;--success:#10b981;--warn:#f59e0b;--danger:#ef4444;
+        }
+        body{font-family:'Poppins',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+        body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%,rgba(124,58,237,.08) 0%,transparent 50%),radial-gradient(ellipse at 70% 80%,rgba(16,185,129,.06) 0%,transparent 50%);z-index:0}
+
+        .container{position:relative;z-index:1;width:100%;max-width:560px}
+
+        /* Header */
+        .header{text-align:center;margin-bottom:28px}
+        .logo{font-size:1.8rem;font-weight:800;background:linear-gradient(135deg,var(--accent-light),var(--accent));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .logo-sub{font-size:.82rem;color:var(--text-dim);margin-top:4px}
+        .back-link{display:inline-block;margin-top:10px;font-size:.78rem;color:var(--accent-light);text-decoration:none;transition:color .2s}
+        .back-link:hover{color:var(--accent)}
+
+        /* Card */
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:24px;margin-bottom:16px}
+        .card-title{font-size:.95rem;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+        .card-sub{font-size:.74rem;color:var(--text-dim);margin-bottom:16px}
+
+        /* Add Key */
+        .add-row{display:flex;gap:8px}
+        .add-input{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:11px 14px;color:var(--text);font-size:.82rem;font-family:inherit;outline:none;transition:border-color .2s}
+        .add-input:focus{border-color:var(--accent)}
+        .add-input::placeholder{color:var(--text-dim)}
+        .add-btn{padding:11px 20px;background:linear-gradient(135deg,var(--accent),#9333ea);border:none;border-radius:10px;color:#fff;font-size:.85rem;font-weight:700;cursor:pointer;transition:all .2s;white-space:nowrap}
+        .add-btn:hover{transform:translateY(-1px);box-shadow:0 4px 20px var(--accent-glow)}
+
+        /* Bulk Add */
+        .bulk-toggle{display:flex;align-items:center;gap:6px;margin-top:12px;cursor:pointer;font-size:.74rem;color:var(--text-dim);transition:color .2s}
+        .bulk-toggle:hover{color:var(--accent-light)}
+        .bulk-area{display:none;margin-top:10px}
+        .bulk-area.show{display:block}
+        .bulk-textarea{width:100%;min-height:100px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:.78rem;font-family:monospace;resize:vertical;outline:none;line-height:1.6}
+        .bulk-textarea:focus{border-color:var(--accent)}
+        .bulk-textarea::placeholder{color:var(--text-dim)}
+        .bulk-actions{display:flex;gap:8px;margin-top:8px}
+        .bulk-btn{padding:8px 16px;border-radius:8px;font-size:.78rem;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--surface2);color:var(--text);transition:all .2s}
+        .bulk-btn:hover{border-color:var(--accent);background:var(--accent-glow)}
+        .bulk-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+        /* Key List */
+        .key-list{display:flex;flex-direction:column;gap:6px;max-height:400px;overflow-y:auto}
+        .key-list::-webkit-scrollbar{width:5px}
+        .key-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+        .key-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;transition:all .2s}
+        .key-item:hover{border-color:rgba(124,58,237,.3)}
+        .key-num{font-size:.7rem;color:var(--text-dim);font-weight:700;min-width:20px}
+        .key-value{flex:1;font-family:'Courier New',monospace;font-size:.78rem;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:all .15s}
+        .key-value:hover{color:var(--accent-light)}
+        .key-value.hidden{color:var(--text-dim)}
+        .key-toggle{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:.85rem;padding:4px 6px;transition:color .2s}
+        .key-toggle:hover{color:var(--accent-light)}
+        .key-del{background:none;border:none;color:var(--danger);cursor:pointer;font-size:.85rem;padding:4px 6px;transition:all .2s;border-radius:6px}
+        .key-del:hover{background:rgba(239,68,68,.15)}
+
+        /* Stats */
+        .stats{display:flex;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+        .stat{flex:1;text-align:center}
+        .stat-num{font-size:1.3rem;font-weight:800;color:var(--accent-light)}
+        .stat-label{font-size:.68rem;color:var(--text-dim)}
+
+        /* Toast */
+        .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 22px;font-size:.85rem;font-weight:600;z-index:999;transition:transform .4s cubic-bezier(.34,1.56,.64,1);box-shadow:0 10px 40px rgba(0,0,0,.4)}
+        .toast.show{transform:translateX(-50%) translateY(0)}
+        .toast.success{border-color:var(--success);color:var(--success)}
+        .toast.error{border-color:var(--danger);color:var(--danger)}
+
+        /* Empty */
+        .empty{text-align:center;padding:30px;color:var(--text-dim)}
+        .empty-icon{font-size:2rem;display:block;margin-bottom:8px}
+        .empty p{font-size:.82rem}
+
+        @media(max-width:500px){
+            .card{padding:18px}
+            .add-row{flex-direction:column}
+            .add-btn{width:100%}
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">⚡ CaptionForge</div>
+        <div class="logo-sub">API Key Manager</div>
+        <a href="index.html" class="back-link">← Back to Editor</a>
+    </div>
+
+    <!-- Add Key -->
+    <div class="card">
+        <div class="card-title">🔑 Add API Key</div>
+        <div class="card-sub">Gemini API key paste karo. localStorage mein save hota hai.</div>
+        <div class="add-row">
+            <input type="password" id="newKey" placeholder="AIzaSy..." class="add-input">
+            <button class="add-btn" onclick="addKey()">+ Add</button>
+        </div>
+
+        <!-- Bulk Add -->
+        <div class="bulk-toggle" onclick="toggleBulk()">
+            <span id="bulkArrow">▶</span> Bulk Add (multiple keys at once)
+        </div>
+        <div class="bulk-area" id="bulkArea">
+            <textarea class="bulk-textarea" id="bulkInput" placeholder="One key per line:&#10;AIzaSy...&#10;AIzaSy...&#10;AIzaSy..."></textarea>
+            <div class="bulk-actions">
+                <button class="bulk-btn primary" onclick="bulkAdd()">Add All</button>
+                <button class="bulk-btn" onclick="document.getElementById('bulkInput').value=''">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key List -->
+    <div class="card">
+        <div class="card-title">📋 Your Keys</div>
+        <div class="card-sub">Click key to toggle visibility. Keys auto-rotate in the editor.</div>
+        <div class="key-list" id="keyList"></div>
+        <div class="stats">
+            <div class="stat"><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total Keys</div></div>
+            <div class="stat"><div class="stat-num" id="statActive">0</div><div class="stat-label">Active</div></div>
+        </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="card" style="text-align:center">
+        <div class="card-title" style="justify-content:center">⚡ Quick Actions</div>
+        <div style="display:flex;gap:8px;margin-top:14px;justify-content:center;flex-wrap:wrap">
+            <button class="bulk-btn" onclick="exportKeys()">📤 Export Keys</button>
+            <button class="bulk-btn" onclick="importKeys()">📥 Import Keys</button>
+            <button class="bulk-btn" onclick="testKeys()">🧪 Test All Keys</button>
+            <button class="bulk-btn" style="color:var(--danger);border-color:rgba(239,68,68,.3)" onclick="clearAll()">🗑️ Clear All</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<input type="file" id="importFile" accept=".json,.txt" style="display:none">
+
+<script>
+const STORAGE_KEY='cf_api_keys';
+const GEMINI_TEST='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+
+let keys=[];
+let visibleIdx=new Set();
+
+// Load
+(function(){
+    const saved=localStorage.getItem(STORAGE_KEY);
+    keys=saved?JSON.parse(saved):[];
+    render();
+})();
+
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(keys))}
+
+function mask(k){return k.substring(0,8)+'••••••••'+k.substring(k.length-4)}
+
+function render(){
+    const el=document.getElementById('keyList');
+    if(!keys.length){
+        el.innerHTML='<div class="empty"><span class="empty-icon">🔑</span><p>No keys yet. Add one above!</p></div>';
+    }else{
+        el.innerHTML=keys.map((k,i)=>`
+            <div class="key-item" id="ki${i}">
+                <span class="key-num">#${i+1}</span>
+                <span class="key-value ${visibleIdx.has(i)?'':'hidden'}" onclick="toggleVis(${i})" title="Click to toggle">${visibleIdx.has(i)?k:mask(k)}</span>
+                <button class="key-toggle" onclick="toggleVis(${i})">${visibleIdx.has(i)?'🙈':'👁️'}</button>
+                <button class="key-del" onclick="removeKey(${i})">✕</button>
+            </div>
+        `).join('');
+    }
+    document.getElementById('statTotal').textContent=keys.length;
+    document.getElementById('statActive').textContent=keys.length;
+}
+
+function addKey(){
+    const inp=document.getElementById('newKey');
+    const k=inp.value.trim();
+    if(!k){toast('Key paste karo!','error');return;}
+    if(!k.startsWith('AIza')){toast('Galat key format! AIza se start hona chahiye.','error');return;}
+    if(keys.includes(k)){toast('Key already exists!','error');return;}
+    keys.push(k);save();render();inp.value='';
+    toast('Key added! 🎉','success');
+}
+
+function removeKey(i){
+    keys.splice(i,1);
+    visibleIdx.delete(i);
+    save();render();
+    toast('Key removed','success');
+}
+
+function toggleVis(i){
+    if(visibleIdx.has(i))visibleIdx.delete(i);else visibleIdx.add(i);
+    render();
+}
+
+function toggleBulk(){
+    const area=document.getElementById('bulkArea');
+    const arrow=document.getElementById('bulkArrow');
+    area.classList.toggle('show');
+    arrow.textContent=area.classList.contains('show')?'▼':'▶';
+}
+
+function bulkAdd(){
+    const text=document.getElementById('bulkInput').value.trim();
+    if(!text){toast('Keys paste karo!','error');return;}
+    const lines=text.split('\n').map(l=>l.trim()).filter(l=>l.length>0);
+    let added=0,duped=0,invalid=0;
+    lines.forEach(k=>{
+        if(!k.startsWith('AIza')){invalid++;return;}
+        if(keys.includes(k)){duped++;return;}
+        keys.push(k);added++;
+    });
+    save();render();
+    document.getElementById('bulkInput').value='';
+    let msg=`${added} keys added!`;
+    if(duped)msg+=` ${duped} duplicates skipped.`;
+    if(invalid)msg+=` ${invalid} invalid format.`;
+    toast(msg,added?'success':'error');
+}
+
+function exportKeys(){
+    if(!keys.length){toast('No keys to export!','error');return;}
+    const blob=new Blob([JSON.stringify(keys,null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='captionforge-keys.json';a.click();
+    toast('Keys exported! 📤','success');
+}
+
+function importKeys(){
+    document.getElementById('importFile').click();
+}
+
+document.getElementById('importFile').addEventListener('change',e=>{
+    const file=e.target.files[0];if(!file)return;
+    const reader=new FileReader();
+    reader.onload=ev=>{
+        try{
+            const imported=JSON.parse(ev.target.result);
+            if(!Array.isArray(imported)){toast('Invalid format! JSON array expected.','error');return;}
+            let added=0;
+            imported.forEach(k=>{
+                if(typeof k==='string'&&k.startsWith('AIza')&&!keys.includes(k)){keys.push(k);added++;}
+            });
+            save();render();
+            toast(`${added} keys imported! 📥`,'success');
+        }catch(err){toast('Invalid JSON file!','error');}
+    };
+    reader.readAsText(file);
+    e.target.value='';
+});
+
+async function testKeys(){
+    if(!keys.length){toast('No keys to test!','error');return;}
+    toast('Testing all keys... ⏳','info');
+    let results=[];
+    for(let i=0;i<keys.length;i++){
+        try{
+            const resp=await fetch(GEMINI_TEST+'?key='+keys[i],{
+                method:'POST',
+                headers:{'Content-Type':'application/json'},
+                body:JSON.stringify({contents:[{parts:[{text:'Say OK'}]}],generationConfig:{maxOutputTokens:5}})
+            });
+            if(resp.ok){results.push({i,status:'✅ Working'});}
+            else if(resp.status===429){results.push({i,status:'⚠️ Rate Limited'});}
+            else{results.push({i,status:'❌ Error '+resp.status});}
+        }catch(e){results.push({i,status:'❌ Network Error'});}
+    }
+    const summary=results.map(r=>`Key #${r.i+1}: ${r.status}`).join('\n');
+    alert('Key Test Results:\n\n'+summary);
+}
+
+function clearAll(){
+    if(!confirm('Sab keys delete kar du? Undo nahi hoga.'))return;
+    keys=[];visibleIdx.clear();save();render();
+    toast('All keys cleared!','success');
+}
+
+function toast(m,t=''){
+    const el=document.getElementById('toast');el.textContent=m;el.className='toast '+t;
+    requestAnimationFrame(()=>el.classList.add('show'));
+    setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+// Enter key to add
+document.getElementById('newKey').addEventListener('keydown',e=>{if(e.key==='Enter')addKey()});
+</script>
+</body>
+</html>

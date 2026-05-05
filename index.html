@@ -309,13 +309,13 @@
             <div class="section-title">🤖 AI Script Generator</div>
             <div class="section-sub">Product Hunt ya website URL se script banao</div>
             <div class="ai-field">
-                <label>🔑 Gemini API Keys</label>
+                <label>🔑 API Keys <a href="keys.html" style="font-size:.65rem;color:var(--accent-light);text-decoration:none;margin-left:6px">⚙️ Manage Keys</a></label>
                 <div class="key-pool" id="keyPool"></div>
                 <div class="key-add-row">
-                    <input type="password" id="newKeyInput" placeholder="Add new key..." class="ai-input" style="flex:1">
+                    <input type="password" id="newKeyInput" placeholder="Quick add key..." class="ai-input" style="flex:1">
                     <button class="key-add-btn" onclick="addKey()">+</button>
                 </div>
-                <div class="ai-hint">Multiple keys = auto rotation on rate limit. Stored in localStorage.</div>
+                <div class="ai-hint">Auto-rotates on rate limit. <a href="keys.html" style="color:var(--accent-light)">Full manager →</a></div>
             </div>
             <div class="ai-field">
                 <label>🔗 Product URL</label>
