@@ -288,12 +288,99 @@
         .toast.success{border-color:var(--success);color:var(--success)}
         .toast.error{border-color:var(--danger);color:var(--danger)}
 
+
+        /* ─── CHAT ─── */
+        .chat-toggle{
+            position:fixed;bottom:28px;right:28px;width:56px;height:56px;
+            border-radius:50%;background:linear-gradient(135deg,var(--accent),#9333ea);
+            border:none;color:#fff;font-size:1.5rem;cursor:pointer;z-index:300;
+            display:flex;align-items:center;justify-content:center;
+            box-shadow:0 6px 30px var(--accent-glow);transition:all .3s;
+            animation:chatPulse 3s ease-in-out infinite;
+        }
+        .chat-toggle:hover{transform:scale(1.1);box-shadow:0 8px 40px rgba(124,58,237,.4)}
+        .chat-toggle.open{transform:scale(0);opacity:0;pointer-events:none}
+        @keyframes chatPulse{0%,100%{box-shadow:0 6px 30px var(--accent-glow)}50%{box-shadow:0 6px 30px rgba(124,58,237,.5),0 0 0 8px rgba(124,58,237,.08)}}
+
+        .chat-panel{
+            position:fixed;bottom:28px;right:28px;width:380px;height:500px;
+            background:var(--surface);border:1px solid var(--border);border-radius:16px;
+            z-index:301;display:flex;flex-direction:column;overflow:hidden;
+            box-shadow:0 20px 60px rgba(0,0,0,.5);transform:scale(0) translateY(20px);
+            transform-origin:bottom right;opacity:0;pointer-events:none;
+            transition:all .35s cubic-bezier(.34,1.56,.64,1);
+        }
+        .chat-panel.open{transform:scale(1) translateY(0);opacity:1;pointer-events:auto}
+
+        .chat-header{
+            padding:14px 18px;border-bottom:1px solid var(--border);
+            display:flex;align-items:center;justify-content:space-between;
+            background:linear-gradient(135deg,var(--surface2),var(--surface));
+        }
+        .chat-header-title{font-size:.92rem;font-weight:700;display:flex;align-items:center;gap:8px}
+        .chat-header-title span{font-size:1.1rem}
+        .chat-close{
+            background:none;border:none;color:var(--text-dim);font-size:1.1rem;
+            cursor:pointer;padding:4px 8px;border-radius:6px;transition:all .2s;
+        }
+        .chat-close:hover{background:var(--surface2);color:var(--text)}
+
+        .chat-suggestions{
+            padding:10px 14px;border-bottom:1px solid var(--border);
+            display:flex;gap:6px;flex-wrap:nowrap;min-height:0;overflow-x:auto;
+        }
+        .chat-suggestions:empty{display:none;padding:0;border:none}
+        .chat-sug-chip{
+            padding:5px 10px;background:var(--accent-glow);border:1px solid rgba(124,58,237,.3);
+            border-radius:20px;font-size:.7rem;color:var(--accent-light);cursor:pointer;
+            transition:all .2s;white-space:nowrap;flex-shrink:0;
+        }
+        .chat-sug-chip:hover{background:rgba(124,58,237,.3);border-color:var(--accent)}
+
+        .chat-messages{
+            flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;
+        }
+        .chat-messages::-webkit-scrollbar{width:4px}
+        .chat-messages::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+        .chat-msg{max-width:85%;padding:10px 14px;border-radius:14px;font-size:.82rem;line-height:1.55;word-wrap:break-word;animation:chatMsgIn .3s ease}
+        .chat-msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+        .chat-msg.ai{align-self:flex-start;background:var(--surface2);color:var(--text);border-bottom-left-radius:4px;border:1px solid var(--border)}
+        .chat-msg.system{align-self:center;background:rgba(124,58,237,.1);color:var(--text-dim);font-size:.74rem;text-align:center;border-radius:10px;padding:6px 12px;max-width:95%}
+        @keyframes chatMsgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+        .chat-typing{align-self:flex-start;display:flex;gap:4px;padding:10px 14px;background:var(--surface2);border-radius:14px;border-bottom-left-radius:4px;border:1px solid var(--border)}
+        .chat-typing span{width:7px;height:7px;background:var(--text-dim);border-radius:50%;animation:chatBounce 1.2s ease-in-out infinite}
+        .chat-typing span:nth-child(2){animation-delay:.15s}
+        .chat-typing span:nth-child(3){animation-delay:.3s}
+        @keyframes chatBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+
+        .chat-input-area{
+            padding:12px 14px;border-top:1px solid var(--border);
+            display:flex;gap:8px;align-items:center;background:var(--surface2);
+        }
+        .chat-input{
+            flex:1;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+            padding:10px 12px;color:var(--text);font-size:.82rem;outline:none;font-family:inherit;
+        }
+        .chat-input:focus{border-color:var(--accent)}
+        .chat-input::placeholder{color:var(--text-dim)}
+        .chat-send{
+            width:38px;height:38px;border-radius:10px;background:var(--accent);
+            border:none;color:#fff;font-size:1rem;cursor:pointer;
+            display:flex;align-items:center;justify-content:center;transition:all .2s;
+        }
+        .chat-send:hover{background:#6d28d9;transform:scale(1.05)}
+        .chat-send:disabled{opacity:.4;cursor:not-allowed;transform:none}
+
         @media(max-width:1100px){
             .app{flex-direction:column;height:auto;overflow:auto}
             .panel-left{width:100%;min-width:auto;max-height:35vh}
             .panel-center{min-height:500px}
             .panel-right{width:100%;min-width:auto}
             body{overflow:auto}
+            .chat-panel{width:calc(100vw - 24px);right:12px;bottom:12px;height:60vh}
+            .chat-toggle{bottom:16px;right:16px}
         }
     </style>
 </head>
@@ -458,7 +545,22 @@
             <button class="ab" onclick="copyAll()">📋 Copy</button>
         </div>
     </div>
+
+<!-- AI Chat Widget -->
+<button class="chat-toggle" id="chatToggle" onclick="toggleChat()" title="AI Assistant">💬</button>
+<div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+        <div class="chat-header-title"><span>🤖</span> AI Assistant</div>
+        <button class="chat-close" onclick="toggleChat()">✕</button>
+    </div>
+    <div class="chat-suggestions" id="chatSuggestions"></div>
+    <div class="chat-messages" id="chatMessages"></div>
+    <div class="chat-input-area">
+        <input type="text" class="chat-input" id="chatInput" placeholder="Ask me anything... (Hindi/English)" onkeydown="if(event.key==='Enter')sendChatMessage()">
+        <button class="chat-send" id="chatSend" onclick="sendChatMessage()">➤</button>
+    </div>
 </div>
+
 
 <div class="ctx" id="ctx">
     <div class="ci" onclick="ctxAct('font')">🔤 Font</div>
@@ -575,6 +677,7 @@ function generate(){
         document.getElementById('phoneEmpty').style.display='none';
         btn.classList.remove('loading');btn.disabled=false;
         toast(`${words.length} words generate ho gaye! 🎉`,'success');
+        triggerAutoSuggestion('captions_generated');
     },500);
 }
 
@@ -683,6 +786,7 @@ function setBg(id){
     document.getElementById('edStage').setAttribute('data-bg',id);
     document.getElementById('phoneBg').setAttribute('data-bg',id);
     document.querySelectorAll('.bgsw').forEach(s=>s.classList.toggle('active',s.dataset.bg===id));
+    triggerAutoSuggestion('bg_changed');
 }
 function setBgCustom(c){
     currentBg='custom';
@@ -1192,6 +1296,295 @@ function useAIScript(){
     // Scroll to script textarea
     document.getElementById('scriptInput').scrollIntoView({behavior:'smooth',block:'center'});
     document.getElementById('scriptInput').focus();
+    triggerAutoSuggestion('script_applied');
+}
+
+
+// ─── AI CHAT ───
+let chatMessages=[];
+let chatOpen=false;
+
+(function initChat(){
+    // Load chat history from localStorage
+    const saved=localStorage.getItem('cf_chat_history');
+    if(saved){
+        try{
+            chatMessages=JSON.parse(saved);
+            chatMessages.forEach(m=>renderChatBubble(m.role,m.text));
+        }catch(e){chatMessages=[];}
+    }
+    // Show welcome message if no history
+    if(!chatMessages.length){
+        addChatMessage('ai','Namaste! 🙏 Main CaptionForge AI Assistant hoon. Aapki caption editing mein help kar sakta hoon. Kuch bhi pucho — Hindi ya English mein!');
+    }
+    generateLiveSuggestions();
+})();
+
+function toggleChat(){
+    chatOpen=!chatOpen;
+    document.getElementById('chatPanel').classList.toggle('open',chatOpen);
+    document.getElementById('chatToggle').classList.toggle('open',chatOpen);
+    if(chatOpen){
+        const msgs=document.getElementById('chatMessages');
+        msgs.scrollTop=msgs.scrollHeight;
+        document.getElementById('chatInput').focus();
+    }
+}
+
+function addChatMessage(role,text){
+    chatMessages.push({role,text});
+    renderChatBubble(role,text);
+    // Save to localStorage (keep last 50 messages)
+    if(chatMessages.length>50)chatMessages=chatMessages.slice(-50);
+    localStorage.setItem('cf_chat_history',JSON.stringify(chatMessages));
+    // Scroll to bottom
+    const msgs=document.getElementById('chatMessages');
+    msgs.scrollTop=msgs.scrollHeight;
+}
+
+function renderChatBubble(role,text){
+    const msgs=document.getElementById('chatMessages');
+    const div=document.createElement('div');
+    div.className='chat-msg '+role;
+    div.textContent=text;
+    msgs.appendChild(div);
+}
+
+function showChatTyping(){
+    const msgs=document.getElementById('chatMessages');
+    const div=document.createElement('div');
+    div.className='chat-typing';
+    div.id='chatTyping';
+    div.innerHTML='<span></span><span></span><span></span>';
+    msgs.appendChild(div);
+    msgs.scrollTop=msgs.scrollHeight;
+}
+
+function hideChatTyping(){
+    const el=document.getElementById('chatTyping');
+    if(el)el.remove();
+}
+
+async function sendChatMessage(){
+    const input=document.getElementById('chatInput');
+    const text=input.value.trim();
+    if(!text)return;
+    input.value='';
+    addChatMessage('user',text);
+    // Show typing indicator
+    showChatTyping();
+    document.getElementById('chatSend').disabled=true;
+    try{
+        const response=await getAIChatResponse(text);
+        hideChatTyping();
+        addChatMessage('ai',response);
+    }catch(e){
+        hideChatTyping();
+        addChatMessage('ai','Sorry, kuch error aa gaya: '+e.message+'. Dobara try karo!');
+    }finally{
+        document.getElementById('chatSend').disabled=false;
+    }
+    generateLiveSuggestions();
+}
+
+function getChatContext(){
+    const scriptText=document.getElementById('scriptInput').value.trim();
+    const wordCount=wordData.length;
+    const bg=currentBg;
+    const selectedCount=selectedIndices.size;
+    const hasAudio=audioFile!==null;
+    const playbackPos=fmtTime(playElapsed);
+    const provider=getProvider().name;
+    const hasCaptions=wordData.length>0;
+    const wpm=document.getElementById('wpmSel').value;
+    const wpl=document.getElementById('wplSel').value;
+    let wordStyles={};
+    if(wordCount>0){
+        const fonts=[...new Set(wordData.map(w=>w.font))];
+        const colors=[...new Set(wordData.map(w=>w.color))];
+        const hasBold=wordData.some(w=>w.bold);
+        const hasItalic=wordData.some(w=>w.italic);
+        const hasStroke=wordData.some(w=>w.strokeW>0);
+        wordStyles={fonts,colors,hasBold,hasItalic,hasStroke};
+    }
+    return {
+        scriptText:scriptText?scriptText.substring(0,200)+(scriptText.length>200?'...':''):'(empty)',
+        wordCount,bg,selectedCount,hasAudio,playbackPos,provider,hasCaptions,wpm,wpl,wordStyles
+    };
+}
+
+async function getAIChatResponse(userMessage){
+    const ctx=getChatContext();
+    const systemPrompt=`You are CaptionForge AI Assistant — a friendly, helpful AI that helps users with caption editing, script writing, and video production.
+
+You can see the user's current workspace context:
+- Script: ${ctx.scriptText}
+- Words generated: ${ctx.wordCount}
+- Current background: ${ctx.bg}
+- Selected words: ${ctx.selectedCount}
+- Audio loaded: ${ctx.hasAudio}
+- Playback position: ${ctx.playbackPos}
+- AI provider: ${ctx.provider}
+- Captions generated: ${ctx.hasCaptions}
+- Speed: ${ctx.wpm} wpm, ${ctx.wpl} words/line
+${ctx.wordCount>0?`- Fonts used: ${ctx.wordStyles.fonts.join(', ')}
+- Colors used: ${ctx.wordStyles.colors.join(', ')}
+- Has bold: ${ctx.wordStyles.hasBold}, Has italic: ${ctx.wordStyles.hasItalic}, Has stroke: ${ctx.wordStyles.hasStroke}`:''}
+
+Guidelines:
+- Give suggestions in both Hindi and English as appropriate
+- If the user asks about their current project, reference the context above
+- You can suggest caption improvements, style changes, font choices, timing adjustments
+- Be conversational and friendly
+- Keep responses concise (2-4 sentences usually)
+- If script is empty, suggest writing one or generating from a URL
+- If captions are generated, suggest style improvements
+- If audio is loaded, suggest timing/sync tips
+- Use emojis sparingly for friendliness`;
+
+    const pool=keyPools[currentProvider]||[];
+    if(!pool.length)throw new Error('No API key configured. Please add a key in the AI section.');
+
+    const isNVIDIA=getProvider().auth==='bearer';
+    const callFn=isNVIDIA?callNVIDIA:callGemini;
+    const attempts=Math.min(pool.length,3);
+
+    for(let attempt=0;attempt<attempts;attempt++){
+        const key=getNextKey();
+        if(!key)break;
+        try{
+            let result;
+            if(!isNVIDIA){
+                // Gemini: use contents array with history
+                const contents=[];
+                // Add chat history (last 10 messages for context)
+                const historySlice=chatMessages.slice(-11,-1); // exclude the just-added user message
+                historySlice.forEach(m=>{
+                    contents.push({role:m.role==='user'?'user':'model',parts:[{text:m.text}]});
+                });
+                // Add system prompt as first user message context + user message
+                const lastContents=[...contents];
+                // Prepend system context to the user message for Gemini
+                const fullPrompt=systemPrompt+'\n\nUser: '+userMessage;
+                const geminiContents=[{role:'user',parts:[{text:fullPrompt}]}];
+                // Add history before this
+                const finalContents=[...historySlice.map(m=>({role:m.role==='user'?'user':'model',parts:[{text:m.text}]})),{role:'user',parts:[{text:fullPrompt}]}];
+                // Actually, Gemini needs alternating user/model. Let's use a simpler approach - just send as single prompt
+                const geminiPrompt=systemPrompt+'\n\nConversation history:\n'+chatMessages.slice(-10).map(m=>(m.role==='user'?'User':'Assistant')+': '+m.text).join('\n')+'\n\nUser: '+userMessage+'\nAssistant:';
+                const resp=await fetch(getProvider().url+'?key='+key,{
+                    method:'POST',
+                    headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({
+                        contents:[{parts:[{text:geminiPrompt}]}],
+                        generationConfig:{temperature:0.8,maxOutputTokens:256}
+                    })
+                });
+                if(resp.status===429||resp.status===503){markKeyLimited();continue;}
+                if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err?.error?.message||'API error: '+resp.status);}
+                const data=await resp.json();
+                const text=data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+                if(text)return text;
+            }else{
+                // NVIDIA: use messages array
+                const messages=[{role:'system',content:systemPrompt}];
+                // Add recent chat history
+                chatMessages.slice(-10,-1).forEach(m=>{
+                    messages.push({role:m.role==='user'?'user':'assistant',content:m.text});
+                });
+                messages.push({role:'user',content:userMessage});
+                const p=getProvider();
+                const resp=await fetch(p.url,{
+                    method:'POST',
+                    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+                    body:JSON.stringify({model:p.model,messages,temperature:0.8,max_tokens:256})
+                });
+                if(resp.status===429||resp.status===503){markKeyLimited();continue;}
+                if(!resp.ok){const err=await resp.json().catch(()=>({}));throw new Error(err?.detail||err?.error?.message||'API error: '+resp.status);}
+                const data=await resp.json();
+                const text=data?.choices?.[0]?.message?.content?.trim();
+                if(text)return text;
+            }
+        }catch(e){
+            if(attempt<attempts-1){markKeyLimited();continue;}
+            throw e;
+        }
+    }
+    throw new Error('All API keys exhausted');
+}
+
+function generateLiveSuggestions(){
+    const ctx=getChatContext();
+    const sugEl=document.getElementById('chatSuggestions');
+    const suggestions=[];
+
+    if(!ctx.hasCaptions&&!ctx.scriptText){
+        suggestions.push({text:'✍️ Write a script',msg:'Help me write a script for my video'});
+        suggestions.push({text:'🔗 Generate from URL',msg:'How do I generate a script from a URL?'});
+    }
+    if(ctx.scriptText&&!ctx.hasCaptions){
+        suggestions.push({text:'⚡ Generate captions',msg:'I have a script ready. What should I do next?'});
+    }
+    if(ctx.hasCaptions){
+        suggestions.push({text:'🎨 Font suggestion',msg:'Suggest a better font for my captions'});
+        suggestions.push({text:'✨ Style tips',msg:'How can I make my captions look more professional?'});
+        if(ctx.selectedCount>0){
+            suggestions.push({text:'🎯 Style selected',msg:'Suggest styles for my selected words'});
+        }
+    }
+    if(ctx.hasAudio){
+        suggestions.push({text:'🎵 Sync tips',msg:'How to sync captions with audio better?'});
+    }
+    suggestions.push({text:'💡 General help',msg:'What can you help me with?'});
+
+    sugEl.innerHTML=suggestions.slice(0,4).map(s=>
+        `<div class="chat-sug-chip" onclick="chatSuggestionClick('${s.msg.replace(/'/g,"\\'")}')">${s.text}</div>`
+    ).join('');
+}
+
+function chatSuggestionClick(msg){
+    document.getElementById('chatInput').value=msg;
+    sendChatMessage();
+}
+
+function triggerAutoSuggestion(event){
+    const ctx=getChatContext();
+    let suggestion='';
+    switch(event){
+        case 'captions_generated':
+            suggestion='💡 Captions generate ho gaye! ';
+            if(ctx.wordCount>0){
+                const tips=[
+                    'Ab words select karke style change karo — font, color, stroke sab customize kar sakte ho!',
+                    'Highlighted words ke liye bold ya different color try karo — bahut impact hota hai!',
+                    'Stroke add karo captions pe — background pe better dikhte hain!'
+                ];
+                suggestion+=tips[Math.floor(Math.random()*tips.length)];
+            }
+            break;
+        case 'script_applied':
+            suggestion='💡 Script applied! Ab "Generate Captions" click karo aur word-level editing shuru karo.';
+            break;
+        case 'bg_changed':
+            suggestion='💡 Background change kiya! ';
+            const bgTips=[
+                'Dark backgrounds pe white text + stroke best dikhta hai!',
+                'Light backgrounds pe dark text with bold kaam karta hai!',
+                'Contrast check karo — captions clearly dikhne chahiye!'
+            ];
+            suggestion+=bgTips[Math.floor(Math.random()*bgTips.length)];
+            break;
+    }
+    if(suggestion&&chatOpen){
+        addChatMessage('system',suggestion);
+    }else if(suggestion){
+        // Show a subtle notification on the chat toggle
+        const btn=document.getElementById('chatToggle');
+        btn.title=suggestion.substring(0,60)+'...';
+        // Brief highlight
+        btn.style.boxShadow='0 0 20px rgba(16,185,129,.5)';
+        setTimeout(()=>{btn.style.boxShadow='';},2000);
+    }
+    generateLiveSuggestions();
 }
 
 // ─── HELPERS ───
