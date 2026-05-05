@@ -30,6 +30,29 @@
         .section-title{font-size:.88rem;font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:7px}
         .section-sub{font-size:.74rem;color:var(--text-dim);margin-bottom:12px}
 
+        /* AI Section */
+        .ai-field{margin-bottom:10px}
+        .ai-field label{display:block;font-size:.73rem;color:var(--text-dim);font-weight:600;margin-bottom:3px}
+        .ai-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:.78rem;outline:none;font-family:inherit}
+        .ai-input:focus{border-color:var(--accent)}
+        .ai-input::placeholder{color:var(--text-dim)}
+        .ai-select{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:.78rem;outline:none}
+        .ai-select:focus{border-color:var(--accent)}
+        .ai-hint{font-size:.65rem;color:var(--text-dim);margin-top:2px}
+        .ai-gen-btn{margin-top:6px;background:linear-gradient(135deg,#10b981,#059669)!important}
+        .ai-gen-btn:hover{box-shadow:0 8px 30px rgba(16,185,129,.25)!important}
+        .ai-preview{margin-top:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px;max-height:180px;overflow-y:auto}
+        .ai-preview-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+        .ai-preview-header span{font-size:.78rem;font-weight:700;color:var(--accent-light)}
+        .ai-use-btn{padding:5px 12px;border-radius:6px;font-size:.72rem;font-weight:700;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:#fff;transition:all .2s}
+        .ai-use-btn:hover{background:#6d28d9}
+        .ai-preview-text{font-size:.78rem;color:var(--text);line-height:1.6;white-space:pre-wrap}
+        .ai-status{font-size:.72rem;margin-top:6px;padding:6px 10px;border-radius:6px;display:none}
+        .ai-status.show{display:block}
+        .ai-status.info{background:rgba(124,58,237,.15);color:var(--accent-light)}
+        .ai-status.error{background:rgba(239,68,68,.15);color:var(--danger)}
+        .ai-status.success{background:rgba(16,185,129,.15);color:var(--success)}
+
         /* Upload */
         .upload-zone{border:2px dashed var(--border);border-radius:12px;padding:24px 14px;text-align:center;cursor:pointer;transition:all .3s;position:relative}
         .upload-zone:hover,.upload-zone.drag{border-color:var(--accent);background:var(--accent-glow)}
@@ -267,7 +290,45 @@
     <div class="panel-left">
         <div class="panel-header">
             <div class="logo">⚡ CaptionForge</div>
-            <div class="logo-sub">Word-level caption editor</div>
+            <div class="logo-sub">Word-level caption editor · AI powered</div>
+        </div>
+        <div class="section">
+            <div class="section-title">🤖 AI Script Generator</div>
+            <div class="section-sub">Product Hunt ya website URL se script banao</div>
+            <div class="ai-field">
+                <label>🔑 Gemini API Key</label>
+                <input type="password" id="geminiKey" placeholder="AIza..." class="ai-input">
+                <div class="ai-hint">localStorage mein save hota hai</div>
+            </div>
+            <div class="ai-field">
+                <label>🔗 Product URL</label>
+                <input type="url" id="productUrl" placeholder="https://producthunt.com/posts/..." class="ai-input">
+            </div>
+            <div class="ai-field">
+                <label>🌐 Website Reference (optional)</label>
+                <input type="url" id="websiteUrl" placeholder="https://product-website.com" class="ai-input">
+            </div>
+            <div class="ai-field">
+                <label>🎬 Tone</label>
+                <select id="aiTone" class="ai-select">
+                    <option value="hype">🔥 Hype / Exciting</option>
+                    <option value="professional" selected>💼 Professional</option>
+                    <option value="casual">😎 Casual / Fun</option>
+                    <option value="educational">📚 Educational</option>
+                    <option value="storytelling">📖 Storytelling</option>
+                </select>
+            </div>
+            <button class="gen-btn ai-gen-btn" id="aiGenBtn" onclick="generateAIScript()">
+                <span class="bt">✨ AI Generate Script</span>
+                <span class="sp"></span>
+            </button>
+            <div class="ai-preview" id="aiPreview" style="display:none">
+                <div class="ai-preview-header">
+                    <span>📋 AI Generated Script</span>
+                    <button class="ai-use-btn" onclick="useAIScript()">Use This →</button>
+                </div>
+                <div class="ai-preview-text" id="aiPreviewText"></div>
+            </div>
         </div>
         <div class="section">
             <div class="section-title">🎙️ Voice Upload</div>
@@ -696,6 +757,145 @@ function copyAll(){
     if(!wordData.length){toast('Generate karo!','error');return;}
     let lines={};wordData.forEach(w=>{if(!lines[w.lineIdx])lines[w.lineIdx]=[];lines[w.lineIdx].push(w)});
     navigator.clipboard.writeText(Object.values(lines).map(lw=>lw.map(w=>w.text).join(' ')).join('\n')).then(()=>toast('Copied! 📋','success'));
+}
+
+// ─── AI SCRIPT GENERATOR ───
+const GEMINI_API='https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+const CORS_PROXY='https://api.allorigins.win/raw?url=';
+
+let aiGeneratedScript='';
+
+// Load saved key
+(function(){
+    const saved=localStorage.getItem('cf_gemini_key');
+    if(saved)document.getElementById('geminiKey').value=saved;
+})();
+
+// Save key on change
+document.getElementById('geminiKey').addEventListener('change',e=>{
+    localStorage.setItem('cf_gemini_key',e.target.value.trim());
+});
+
+function showAIStatus(msg,type='info'){
+    let el=document.getElementById('aiStatus');
+    if(!el){
+        el=document.createElement('div');el.id='aiStatus';el.className='ai-status';
+        document.getElementById('aiGenBtn').after(el);
+    }
+    el.textContent=msg;el.className='ai-status show '+type;
+}
+
+async function fetchPageContent(url){
+    showAIStatus('🌐 Fetching page content...');
+    try{
+        const resp=await fetch(CORS_PROXY+encodeURIComponent(url));
+        if(!resp.ok)throw new Error('Failed to fetch: '+resp.status);
+        const html=await resp.text();
+        // Extract text content, strip HTML tags
+        const doc=new DOMParser().parseFromString(html,'text/html');
+        // Remove scripts, styles, nav, footer
+        doc.querySelectorAll('script,style,nav,footer,header,iframe,noscript').forEach(el=>el.remove());
+        const text=doc.body.innerText.replace(/\s+/g,' ').trim().substring(0,4000);
+        return text;
+    }catch(e){
+        showAIStatus('⚠️ Could not fetch page: '+e.message,'error');
+        return null;
+    }
+}
+
+async function generateAIScript(){
+    const key=document.getElementById('geminiKey').value.trim();
+    if(!key){showAIStatus('❌ Gemini API key daalo!','error');return;}
+
+    const productUrl=document.getElementById('productUrl').value.trim();
+    const websiteUrl=document.getElementById('websiteUrl').value.trim();
+    const tone=document.getElementById('aiTone').value;
+
+    if(!productUrl&&!websiteUrl){showAIStatus('❌ Kam se kam ek URL daalo!','error');return;}
+
+    const btn=document.getElementById('aiGenBtn');btn.classList.add('loading');btn.disabled=true;
+
+    try{
+        // Fetch content from URLs
+        let context='';
+        if(productUrl){
+            const content=await fetchPageContent(productUrl);
+            if(content)context+='Product Hunt Page Content:\n'+content+'\n\n';
+        }
+        if(websiteUrl){
+            const content=await fetchPageContent(websiteUrl);
+            if(content)context+='Product Website Content:\n'+content+'\n\n';
+        }
+
+        if(!context){showAIStatus('❌ Koi content fetch nahi hua. URL check karo.','error');btn.classList.remove('loading');btn.disabled=false;return;}
+
+        // Build prompt
+        const toneMap={
+            hype:'exciting, high-energy, FOMO-inducing, use emojis and power words',
+            professional:'clean, authoritative, value-focused, business-like',
+            casual:'friendly, conversational, relatable, fun',
+            educational:'informative, step-by-step, clear explanations',
+            storytelling:'narrative-driven, hook-based, emotional connection'
+        };
+
+        const prompt=`You are an expert Instagram Reels scriptwriter for SaaS product launches.
+
+Based on the following product information, write a 30-60 second Instagram Reels script.
+
+TONE: ${toneMap[tone]}
+STYLE: Short punchy sentences, each 3-6 words max (for captions). Hook viewers in first 2 seconds. Clear CTA at end.
+FORMAT: Just the script text, no stage directions, no "Scene 1:" etc. Pure spoken words.
+LANGUAGE: English (can mix in some Hindi if the product targets Indian audience)
+
+PRODUCT INFORMATION:
+${context}
+
+Write the script now. Keep it under 80 words total.`;
+
+        showAIStatus('🤖 Gemini se script generate ho raha hai...');
+
+        // Call Gemini API
+        const resp=await fetch(GEMINI_API+'?key='+key,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+                contents:[{parts:[{text:prompt}]}],
+                generationConfig:{temperature:0.8,maxOutputTokens:512}
+            })
+        });
+
+        if(!resp.ok){
+            const err=await resp.json().catch(()=>({}));
+            throw new Error(err?.error?.message||'API error: '+resp.status);
+        }
+
+        const data=await resp.json();
+        const script=data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+        if(!script)throw new Error('No script generated');
+
+        aiGeneratedScript=script;
+
+        // Show preview
+        document.getElementById('aiPreviewText').textContent=script;
+        document.getElementById('aiPreview').style.display='';
+        showAIStatus('✅ Script ready! "Use This" click karo.','success');
+
+    }catch(e){
+        showAIStatus('❌ '+e.message,'error');
+    }finally{
+        btn.classList.remove('loading');btn.disabled=false;
+    }
+}
+
+function useAIScript(){
+    if(!aiGeneratedScript)return;
+    document.getElementById('scriptInput').value=aiGeneratedScript;
+    document.getElementById('aiPreview').style.display='none';
+    showAIStatus('✅ Script applied! Generate Captions click karo.','success');
+    // Scroll to script textarea
+    document.getElementById('scriptInput').scrollIntoView({behavior:'smooth',block:'center'});
+    document.getElementById('scriptInput').focus();
 }
 
 // ─── HELPERS ───
